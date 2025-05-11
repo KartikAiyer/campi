@@ -14,6 +14,9 @@ execute_process(
   OUTPUT_VARIABLE GCC_SYSROOT
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
+# We copy the sysroot from the raspberry pi (which has libcamera-dev installed)
+set(PI_SYSROOT ${CMAKE_CURRENT_SOURCE_DIR}/sysroot)
+
 # Set the sysroot path - already set by Conan, but included for clarity
 set(CMAKE_SYSROOT ${GCC_SYSROOT})
 
@@ -27,14 +30,15 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 # Add important search paths for the linker to find the necessary runtime
 # libraries
-set(CMAKE_C_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib)
+set(CMAKE_C_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${PI_SYSROOT}/usr/lib)
+set(CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${PI_SYSROOT}/usr/lib)
 
 # Cross-compilers generally don't check default locations like /usr/lib Ensure
 # CMake knows about specific paths in the sysroot
-string(APPEND CMAKE_LIBRARY_PATH "  ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib")
+string(APPEND CMAKE_LIBRARY_PATH "  ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${PI_SYSROOT}/lib ${PI_SYSROOT}/usr/lib")
 
 # Ensure target paths are used for finding include files
-string(APPEND CMAKE_INCLUDE_PATH " ${CMAKE_SYSROOT}/usr/include")
+string(APPEND CMAKE_INCLUDE_PATH " ${CMAKE_SYSROOT}/usr/include ${PI_SYSROOT}/usr/include")
 
 # Additional flags needed for the cross compiler
 string(APPEND CMAKE_C_FLAGS " --sysroot=${CMAKE_SYSROOT}")
@@ -73,10 +77,10 @@ string(APPEND CMAKE_CXX_FLAGS " -B${CMAKE_SYSROOT}/../bin")
 
 # Add runtime search paths
 string(APPEND CMAKE_EXE_LINKER_FLAGS
-     " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib"
+     " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib -Wl,-rpath-link,${PI_SYSROOT}/lib -Wl,-rpath-link,${PI_SYSROOT}/usr/lib"
 )
 string(APPEND CMAKE_SHARED_LINKER_FLAGS
-    " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib"
+    " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib -Wl,-rpath-link,${PI_SYSROOT}/lib -Wl,-rpath-link,${PI_SYSROOT}/usr/lib"
 )
 
 # Skip compiler tests that might not work with cross-compilation
