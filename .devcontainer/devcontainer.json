@@ -1,0 +1,20 @@
+{
+    "name": "Raspberry Pi Camera Project",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "args": {
+            "UNAME": "${localEnv:USER}"
+        }
+    },
+    "customizations": {
+        "vscode": {
+            "settings": {},
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-vscode.cmake-tools",
+                "ms-vscode.vscode-typescript-next"
+            ]
+        }
+    },
+    "remoteUser": "${localEnv:USER}"
+}
