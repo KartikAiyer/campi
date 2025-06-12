@@ -16,8 +16,15 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     libjpeg-dev \
     libsdl2-dev \
     libyaml-dev \
-    cmake \
-    curl
+    curl \
+    wget
+
+RUN wget https://github.com/Kitware/CMake/releases/download/v4.0.2/cmake-4.0.2-linux-aarch64.sh -q -O /tmp/cmake-install.sh \
+      && chmod u+x /tmp/cmake-install.sh \
+    && mkdir -p /opt/cmake \
+    && /tmp/cmake-install.sh --skip-license --prefix=/opt/cmake \
+    && ln -s /opt/cmake/bin/* /usr/local/bin/ \
+    && rm /tmp/cmake-install.sh
 
 # Install Conan
 RUN pip install conan
