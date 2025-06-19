@@ -5,9 +5,11 @@
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
+set(TOOLCHAIN_DIR ${CMAKE_CURRENT_LIST_DIR}/toolchain)
+
 # Specify the cross compiler - This needs to be in the PATH.
-set(CMAKE_C_COMPILER aarch64-unknown-linux-gnu-gcc)
-set(CMAKE_CXX_COMPILER aarch64-unknown-linux-gnu-g++)
+set(CMAKE_C_COMPILER ${TOOLCHAIN_DIR}/bin/aarch64-linux-gnu-gcc)
+set(CMAKE_CXX_COMPILER ${TOOLCHAIN_DIR}/bin/aarch64-linux-gnu-g++)
 
 execute_process(
   COMMAND ${CMAKE_CXX_COMPILER} -print-sysroot
@@ -15,10 +17,10 @@ execute_process(
   OUTPUT_STRIP_TRAILING_WHITESPACE)
 
 # We copy the sysroot from the raspberry pi (which has libcamera-dev installed)
-set(PI_SYSROOT ${CMAKE_CURRENT_SOURCE_DIR}/sysroot)
+set(PI_SYSROOT ${TOOLCHAIN_DIR}/sysroot)
 
 # Set the sysroot path - already set by Conan, but included for clarity
-set(CMAKE_SYSROOT ${GCC_SYSROOT})
+set(CMAKE_SYSROOT ${PI_SYSROOT})
 
 # Ensure CMake finds programs in the host system, not the target system
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
@@ -30,15 +32,15 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 # Add important search paths for the linker to find the necessary runtime
 # libraries
-set(CMAKE_C_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${PI_SYSROOT}/usr/lib)
-set(CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${PI_SYSROOT}/usr/lib)
+set(CMAKE_C_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/usr/lib/aarch64-linux-gnu/12 ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib)
+set(CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES ${CMAKE_SYSROOT}/usr/lib/aarch64-linux-gnu/12 ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib)
 
 # Cross-compilers generally don't check default locations like /usr/lib Ensure
 # CMake knows about specific paths in the sysroot
-string(APPEND CMAKE_LIBRARY_PATH "  ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${PI_SYSROOT}/lib ${PI_SYSROOT}/usr/lib")
+string(APPEND CMAKE_LIBRARY_PATH "  ${CMAKE_SYSROOT}/lib ${CMAKE_SYSROOT}/usr/lib ${CMAKE_SYSROOT}/usr/lib/aarch64-linux-gnu/12")
 
 # Ensure target paths are used for finding include files
-string(APPEND CMAKE_INCLUDE_PATH " ${CMAKE_SYSROOT}/usr/include ${PI_SYSROOT}/usr/include")
+string(APPEND CMAKE_INCLUDE_PATH " ${CMAKE_SYSROOT}/usr/include")
 
 # Additional flags needed for the cross compiler
 string(APPEND CMAKE_C_FLAGS " --sysroot=${CMAKE_SYSROOT}")
@@ -57,30 +59,38 @@ set(GCC_INSTALL_DIR ${CMAKE_MATCH_1})
 string(REPLACE ":" ";" GCC_INSTALL_DIR ${GCC_INSTALL_DIR})
 list(GET GCC_INSTALL_DIR 0 GCC_ROOT_DIR)
 
-# Fix architecture-specific header paths The critical fix for <bits/wordsize.h>
-# and similar headers
-string(APPEND CMAKE_C_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include")
-string(APPEND CMAKE_CXX_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include")
-
 # Map include paths for cross-compilation
 set(CMAKE_C_COMPILER_EXTERNAL_TOOLCHAIN "${CMAKE_SYSROOT}")
 set(CMAKE_CXX_COMPILER_EXTERNAL_TOOLCHAIN "${CMAKE_SYSROOT}")
+
+# Fix architecture-specific header paths The critical fix for <bits/wordsize.h>
+# and similar headers
+string(APPEND CMAKE_C_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include")
+
 # Add proper C++ include paths The ordering is critical: compiler's C++ headers
 # must come first, then standard system headers
-string(APPEND CMAKE_CXX_FLAGS " -isystem ${GCC_ROOT_DIR}/include")
-string(APPEND CMAKE_CXX_FLAGS " -isystem ${GCC_ROOT_DIR}/include/c++/13.3.0")
-string(APPEND CMAKE_CXX_FLAGS
-     " -isystem ${GCC_ROOT_DIR}/include/c++/13.3.0/aarch64-unknown-linux-gnu")
+string(APPEND CMAKE_CXX_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include/c++/12")
+string(APPEND CMAKE_CXX_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include/aarch64-linux-gnu/c++/12")
+string(APPEND CMAKE_CXX_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include/aarch64-linux-gnu")
+string(APPEND CMAKE_CXX_FLAGS " -isystem ${CMAKE_SYSROOT}/usr/include")
 # Additional compiler flags to help with system headers
 string(APPEND CMAKE_C_FLAGS " -B${CMAKE_SYSROOT}/../bin")
 string(APPEND CMAKE_CXX_FLAGS " -B${CMAKE_SYSROOT}/../bin")
 
 # Add runtime search paths
 string(APPEND CMAKE_EXE_LINKER_FLAGS
-     " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib -Wl,-rpath-link,${PI_SYSROOT}/lib -Wl,-rpath-link,${PI_SYSROOT}/usr/lib"
+     " -L${CMAKE_SYSROOT}/usr/lib/gcc/aarch64-linux-gnu/12"
+     " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib"
+     " -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib"
+     " -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib/aarch64-linux-gnu/12"
+     " -B${CMAKE_SYSROOT}/usr/lib/gcc/aarch64-linux-gnu/12"
 )
 string(APPEND CMAKE_SHARED_LINKER_FLAGS
-    " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib -Wl,-rpath-link,${PI_SYSROOT}/lib -Wl,-rpath-link,${PI_SYSROOT}/usr/lib"
+    " -Wl,-rpath-link,${CMAKE_SYSROOT}/lib"
+    " -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib"
+    " -Wl,-rpath-link,${CMAKE_SYSROOT}/usr/lib/aarch64-linux-gnu/12"
+    " -L${CMAKE_SYSROOT}/usr/lib/gcc/aarch64-linux-gnu/12"
+    " -B${CMAKE_SYSROOT}/usr/lib/gcc/aarch64-linux-gnu/12"
 )
 
 # Skip compiler tests that might not work with cross-compilation

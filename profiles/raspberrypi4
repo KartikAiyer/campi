@@ -9,11 +9,6 @@ build_type=Release
 
 [options]
 
-[buildenv]
-CC=aarch64-unknown-linux-gnu-gcc
-CXX=aarch64-unknown-linux-gnu-g++
-CHOST=aarch64-linux-gnu
-
 [conf]
 tools.build.cross_building:cross_build=True
 tools.build:skip_test=True
@@ -24,4 +19,4 @@ tools.cmake.cmaketoolchain:system_processor=aarch64
 tools.cmake.cmaketoolchain:find_package_prefer_config=True
 
 # Additional CMake toolchain settings to help with finding libraries
-tools.cmake.cmaketoolchain:user_toolchain=["/Users/kartikaiyer/fun/campi/toolchain.cmake"]
+tools.cmake.cmaketoolchain:user_toolchain=[ "{{ os.path.join(profile_dir, '../toolchain.cmake')}}" ]
