@@ -4,19 +4,23 @@ project(RPiCameraProject LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-#set(ENV{PKG_CONFIG_PATH} "$ENV{PKG_CONFIG_PATH}:${CMAKE_SOURCE_DIR}/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig")
-#set(ENV{PKG_CONFIG_SYSROOT_DIR} "${CMAKE_SOURCE_DIR}/sysroot")
+# Set PKG_CONFIG environment variables for cross-compilation
+set(ENV{PKG_CONFIG_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig")
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot")
+set(ENV{PKG_CONFIG_LIBDIR} "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig")
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
 # Find libcamera
-#find_package(PkgConfig REQUIRED)
-#pkg_check_modules(libcamera REQUIRED IMPORTED_TARGET libcamera libcamera-base)
+find_package(PkgConfig REQUIRED)
+# Enable pkg-config debug output
+set(PKG_CONFIG_DEBUG 1)
+
+# Correct module specification for GStreamer
+pkg_check_modules(gstreamer REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-plugins-base-1.0 gstreamer-video-1.0 gstreamer-audio-1.0)
+
 find_package(LibCamera REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(Threads REQUIRED)
-# Add executable
-add_executable(rpi_camera src/main.cpp)
 
-# Link libraries
-target_link_libraries(rpi_camera PRIVATE spdlog::spdlog libcamera::libcamera Threads::Threads)
-target_compile_options(rpi_camera PRIVATE -pthread)
+add_subdirectory(src/samples)
