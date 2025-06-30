@@ -11,5 +11,5 @@ conan profile update settings.compiler.libcxx=libstdc++11 default
 conan profile update env.CC=/usr/local/bin/aarch64-none-linux-gnu-gcc default
 conan profile update env.CXX=/usr/local/bin/aarch64-none-linux-gnu-g++ default
 
-# Install Conan dependencies
-conan install .
+# Setup a bash ailas
+echo "alias fd=fdfind" >> ~/.bashrc

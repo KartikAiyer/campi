@@ -3,7 +3,7 @@
     "build": {
         "dockerfile": "Dockerfile",
         "args": {
-            "UNAME": "${localEnv:USER}"
+          "UNAME": "${localEnv:USER}"
         }
     },
     "customizations": {
@@ -16,5 +16,7 @@
             ]
         }
     },
-    "remoteUser": "${localEnv:USER}"
+    "remoteUser": "${localEnv:USER}",
+    "postCreateCommand": "bash .devcontainer/install.sh"
+    
 }
