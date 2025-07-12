@@ -1,11 +1,16 @@
 #include <campi/CameraPipeline.hpp>
 #include <campi/SensorQuery.hpp>
 #include <spdlog/spdlog.h>
+#include <uvw/poll.h>
 
 namespace campi {
 
-CameraPipeline::CameraPipeline() : m_pipeline(nullptr) {
+CameraPipeline::CameraPipeline(std::shared_ptr<uvw::loop> loop)
+  : m_pipeline(nullptr),
+  m_loop{ loop },
+  m_fd{} {
 }
+
 SensorType CameraPipeline::query_sensor() {
   SensorQuery query{};
   query.query();
@@ -16,49 +21,20 @@ SensorType CameraPipeline::query_sensor() {
   return SensorMax; // No sensors found
 }
 
-gboolean CameraPipeline::bus_message_handler(GstBus* bus, GstMessage* message, gpointer user_data) {
-  CameraPipeline* pipeline = static_cast<CameraPipeline*>(user_data);
-  switch (GST_MESSAGE_TYPE(message)) {
-  case GST_MESSAGE_ERROR: {
-    GError* err;
-    gchar* debug_info;
-    gst_message_parse_error(message, &err, &debug_info);
-    spdlog::error("Error received from element {}: {} ({})", GST_OBJECT_NAME(message->src), err->message, debug_info);
-    g_error_free(err);
-    g_free(debug_info);
-    pipeline->stop(); // Stop the pipeline on error
-    break;
+void CameraPipeline::notify(Events event)
+{
+  auto it = m_eventHandles.find(event);
+  if (it != m_eventHandles.end()) {
+    for (auto weak_it = it->second.begin(); weak_it != it->second.end();) {
+      if (auto handle = weak_it->lock()) {
+      handle->send();
+      ++weak_it;
+      } else {
+      spdlog::debug("Weak handle expired for event {}", GetString(event));
+      weak_it = it->second.erase(weak_it); // Remove expired weak handle and get next iterator
+      }
+    }
   }
-  case GST_MESSAGE_WARNING: {
-    GError* err;
-    gchar* debug_info;
-    gst_message_parse_warning(message, &err, &debug_info);
-    spdlog::warn("Warning from element {}: {} ({})", GST_OBJECT_NAME(message->src), err->message, debug_info);
-    g_error_free(err);
-    g_free(debug_info);
-    break;
-  }
-  case GST_MESSAGE_STATE_CHANGED: {
-    GstState oldState, newState, pendingState;
-    gst_message_parse_state_changed(message, &oldState, &newState, &pendingState);
-    const gchar* element_name = GST_OBJECT_NAME(GST_MESSAGE_SRC(message));
-    spdlog::info("Element {} changed state from {} to {} (pending: {})",
-      element_name,
-      gst_element_state_get_name(oldState),
-      gst_element_state_get_name(newState),
-      gst_element_state_get_name(pendingState));
-    break;
-  }
-  case GST_MESSAGE_EOS:
-    spdlog::info("End-Of-Stream reached.");
-    gst_element_set_state(pipeline->m_pipeline, GST_STATE_NULL);
-    // pipeline->stop(); // Stop the pipeline on EOS
-    break;
-  default:
-    spdlog::info("Received message of type {}", GST_MESSAGE_TYPE_NAME(message));
-    break;
-  }
-  return true;
 }
 
 bool CameraPipeline::start() {
@@ -76,8 +52,78 @@ bool CameraPipeline::start() {
     return false; // Failed to get bus from pipeline
   }
 
-  gst_bus_add_signal_watch(bus);
-  g_signal_connect(bus, "message", G_CALLBACK(CameraPipeline::bus_message_handler), this);
+  gst_bus_get_pollfd(bus, &m_fd);
+  if (m_fd.fd < 0) {
+    spdlog::error("Failed to get file descriptor from bus");
+    gst_object_unref(bus);
+    gst_object_unref(m_pipeline);
+    m_pipeline = nullptr;
+    return false; // Failed to get file descriptor from bus
+  }
+  spdlog::trace("Successfully obtained file descriptor from bus: {}, {:04x}", m_fd.fd, m_fd.events);
+  // Register fd with uvw loop
+  if (m_loop) {
+    auto handle = m_loop->resource<uvw::poll_handle>(m_fd.fd);
+    handle->on<uvw::poll_event>([this](const uvw::poll_event& event, uvw::poll_handle& handle) {
+      // This callback will be called when the bus has messages
+      if ((event.flags & uvw::poll_handle::poll_event_flags::READABLE) == uvw::poll_handle::poll_event_flags::READABLE) {
+        GstBus* bus = gst_element_get_bus(m_pipeline);
+        if (bus) {
+          GstMessage* message = nullptr;
+          do {
+            message = gst_bus_pop(bus);
+            if (message) {
+              switch (GST_MESSAGE_TYPE(message)) {
+              case GST_MESSAGE_ERROR: {
+                GError* err;
+                gchar* debug_info;
+                gst_message_parse_error(message, &err, &debug_info);
+                spdlog::error("Error received from element {}: {} ({})", GST_OBJECT_NAME(message->src), err->message, debug_info);
+                g_error_free(err);
+                g_free(debug_info);
+                handle.stop();
+                stop(); // Stop the pipeline on error
+                break;
+              }
+              case GST_MESSAGE_WARNING: {
+                GError* err;
+                gchar* debug_info;
+                gst_message_parse_warning(message, &err, &debug_info);
+                spdlog::warn("Warning from element {}: {} ({})", GST_OBJECT_NAME(message->src), err->message, debug_info);
+                g_error_free(err);
+                g_free(debug_info);
+                break;
+              }
+              case GST_MESSAGE_STATE_CHANGED: {
+                GstState oldState, newState, pendingState;
+                gst_message_parse_state_changed(message, &oldState, &newState, &pendingState);
+                const gchar* element_name = GST_OBJECT_NAME(GST_MESSAGE_SRC(message));
+                spdlog::debug("Element {} changed state from {} to {} (pending: {})",
+                  element_name,
+                  gst_element_state_get_name(oldState),
+                  gst_element_state_get_name(newState),
+                  gst_element_state_get_name(pendingState));
+                break;
+              }
+              case GST_MESSAGE_EOS:
+                spdlog::debug("End-Of-Stream reached.");
+                gst_element_set_state(m_pipeline, GST_STATE_NULL);
+                notify(Events::PipelineEOS); // Notify EOS event
+                handle.stop();
+                break;
+              default:
+                spdlog::trace("Received message of type {}", GST_MESSAGE_TYPE_NAME(message));
+                break;
+              }
+              gst_message_unref(message); // Unref message after handling
+            }
+          } while (message);
+          gst_object_unref(bus); // Unref bus after popping message
+        }
+      }
+      });
+    handle->start(uvw::poll_handle::poll_event_flags::READABLE);
+  }
   gst_object_unref(bus); // Unref bus after adding watch
 
   install_format_location_callback();
@@ -103,7 +149,7 @@ static gchararray format_location_callback(GstElement* object, guint arg0, gpoin
   char buffer[80];
   strftime(buffer, sizeof(buffer), "video_%Y%m%d_%H%M%S.mp4", tm_info);
   std::string filename = buffer;
-  spdlog::info("Sending FileName {}", filename);
+  spdlog::debug("Sending FileName {}", filename);
   return g_strdup(filename.c_str());
 }
 
@@ -200,27 +246,24 @@ bool CameraPipeline::send_eos()
       spdlog::error("Failed to send EOS event to pipeline");
       return false; // Failed to send EOS event
     }
+    spdlog::trace("EOS event sent to pipeline successfully.");
     return true;
   }
   return false;
 }
 
-bool CameraPipeline::wait_for_eos(std::chrono::milliseconds timeout)
+bool CameraPipeline::register_event_handle(Events event, std::shared_ptr<uvw::async_handle> handle)
 {
-  std::unique_lock<std::mutex> lock(m_eosMutex);
-  if (m_eosCondition.wait_for(lock, timeout, [this]() {
-    // This lambda checks if the EOS condition has been signaled
-    return is_pipeline_stopped();
-    })) {
-    spdlog::info("EOS condition met, pipeline is no longer running.");
-    return true;
+  if (event >= PipelineMax) {
+    spdlog::error("Invalid event type: {}", event);
+    return false;
   }
-  else {
-    spdlog::warn("Timeout waiting for EOS condition, pipeline may still be running.");
-    return false; // Timeout occurred, EOS not received
-  }
-}
 
+  if (handle) {
+    m_eventHandles[event].emplace_back(handle);
+  }
+  return true;
+}
 
 GstElement* CameraPipeline::create_pipeline()
 {

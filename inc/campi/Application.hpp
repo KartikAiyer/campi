@@ -1,5 +1,6 @@
 #pragma once
 #include <campi/CameraPipeline.hpp>
+#include <uvw.hpp>
 #include <gst/gst.h>
 
 namespace campi {
@@ -18,8 +19,8 @@ public:
     // Run the main loop of the application
     virtual void run();
 protected:
+    std::shared_ptr<uvw::loop> m_loop;
     CameraPipeline m_cameraPipeline;
-    GMainLoop* m_mainLoop{ nullptr };
     int m_count{ 0 };
 };
 

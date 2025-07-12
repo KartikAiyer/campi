@@ -39,11 +39,12 @@ pkg_check_modules(
 find_package(LibCamera REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(Threads REQUIRED)
+find_package(uvw REQUIRED)
 
 add_subdirectory(src/samples)
 add_subdirectory(libcampi)
 
 add_executable(recApp src/main.cpp src/Application.cpp)
-target_link_libraries(recApp PRIVATE libcampi)
+target_link_libraries(recApp PRIVATE libcampi uvw::uvw)
 target_compile_features(recApp PRIVATE cxx_std_23)
 target_include_directories(recApp PRIVATE inc)

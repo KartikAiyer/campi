@@ -9,6 +9,7 @@ class CampiConan(ConanFile):
     def requirements(self):
         self.requires("fmt/8.0.1")
         self.requires("spdlog/1.9.2")
+        self.requires("uvw/3.4.0")
 
     def layout(self):
         cmake_layout(self)

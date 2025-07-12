@@ -4,3 +4,5 @@ compile_commands.json
 .cache/
 libcamera/
 toolchain
+.DS_Store
+

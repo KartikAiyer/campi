@@ -9,6 +9,7 @@ target_link_libraries(libcampi PUBLIC
     libcamera::libcamera
     Threads::Threads
     PkgConfig::gstreamer
+    uvw::uvw
 )
 target_include_directories(libcampi PUBLIC inc)
 target_compile_features(libcampi PUBLIC cxx_std_23)

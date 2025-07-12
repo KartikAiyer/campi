@@ -5,75 +5,58 @@
 
 namespace campi {
 
-Application::Application(int* argc, char** argv[]) : m_cameraPipeline{}, m_mainLoop{nullptr}, m_count{0} {
+Application::Application(int* argc, char** argv[]) : m_loop{ uvw::loop::get_default() }, m_cameraPipeline{ m_loop }, m_count{ 0 } {
   gst_init(argc, argv);
 }
 
 Application::~Application() {
   gst_deinit();
-  if (m_mainLoop) {
-    g_main_loop_unref(m_mainLoop);
-    m_mainLoop = nullptr;
-  }
+  m_loop->close();
 }
 
 bool Application::start() {
-  m_mainLoop = g_main_loop_new(nullptr, FALSE);
-  if (!m_mainLoop) {
-    spdlog::error("Failed to create main loop");
-    return false; // Failed to create main loop
-  }
-
-  g_timeout_add(1000, [](gpointer user_data) -> gboolean {
-    // This is a placeholder for any periodic task you might want to run
-    Application* app = static_cast<Application*>(user_data);
-    if (app->m_count == 0) {
-        spdlog::info("Application started successfully");
-        if (!app->m_cameraPipeline.play()) {
-            spdlog::error("Failed to play camera pipeline");
-            app->stop();
-            return FALSE;
-        }
+  auto timer = m_loop->resource<uvw::timer_handle>();
+  timer->on<uvw::timer_event>([this](const uvw::timer_event& event, uvw::timer_handle& handle) {
+    if (m_count == 0) {
+      spdlog::info("Application started successfully");
+      if (!m_cameraPipeline.play()) {
+        spdlog::error("Failed to play camera pipeline");
+        stop();
+        handle.close();
+      }
     }
-    app->m_count++;
-    if(app->m_count > 30) {
+    m_count++;
+    if (m_count > 30) {
       spdlog::info("Stopping camera pipeline after 30 seconds");
-      app->stop();
-      return FALSE;
+      stop();
+      spdlog::debug("Stopping timer handle");
+      handle.close();
     }
-    return TRUE; // Continue running the main loop
-    }, this);
+    });
+
+  auto eosHandle = m_loop->resource<uvw::async_handle>();
+  eosHandle->on<uvw::async_event>([this](const uvw::async_event& event, uvw::async_handle& handle) {
+    spdlog::info("Received EOS event from camera pipeline");
+    m_cameraPipeline.stop();
+    handle.close();
+  });
+  m_cameraPipeline.register_event_handle(CameraPipeline::Events::PipelineEOS, eosHandle);
 
   if (!m_cameraPipeline.start()) {
     spdlog::error("Failed to start camera pipeline");
-    g_main_loop_unref(m_mainLoop);
-    m_mainLoop = nullptr;
     return false; // Failed to start camera pipeline
   }
+  timer->start(uvw::timer_handle::time{ 1000 }, uvw::timer_handle::time{ 1000 });
   return true; // Indicate that the application started successfully
 }
 
 bool Application::stop() {
-  m_cameraPipeline.send_eos();
-  
-  m_cameraPipeline.wait_for_eos();
-  if (m_mainLoop) {
-    g_main_loop_quit(m_mainLoop);
-    g_main_loop_unref(m_mainLoop);
-    m_mainLoop = nullptr;
-  }
-  if (!m_cameraPipeline.stop()) {
-    spdlog::error("Failed to stop camera pipeline");
-    return false; // Failed to stop camera pipeline
-  }
+  m_cameraPipeline.send_eos();  
   return true; // Indicate that the application stopped successfully
 }
 
 void Application::run() {
-  if (!m_mainLoop) {
-    spdlog::error("Main loop is not initialized");
-  }
   spdlog::info("Running main loop");
-  g_main_loop_run(m_mainLoop);
+  m_loop->run();
 }
 }
