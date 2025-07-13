@@ -36,6 +36,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
   fd-find \
   automake \
   libncurses5-dev \
+  unzip \
   && rm -rf /var/lib/apt/lists/*
 
 
