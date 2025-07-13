@@ -12,5 +12,5 @@ target_link_libraries(libcampi PUBLIC
     uvw::uvw
 )
 target_include_directories(libcampi PUBLIC inc)
-target_compile_features(libcampi PUBLIC cxx_std_23)
+target_compile_features(libcampi PUBLIC cxx_std_20)
 

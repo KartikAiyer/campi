@@ -7,7 +7,7 @@ function(print_list _list)
   endforeach()
 endfunction()
 
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Set PKG_CONFIG environment variables for cross-compilation
@@ -46,5 +46,5 @@ add_subdirectory(libcampi)
 
 add_executable(recApp src/main.cpp src/Application.cpp)
 target_link_libraries(recApp PRIVATE libcampi uvw::uvw)
-target_compile_features(recApp PRIVATE cxx_std_23)
+target_compile_features(recApp PRIVATE cxx_std_20)
 target_include_directories(recApp PRIVATE inc)

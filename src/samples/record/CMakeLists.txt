@@ -11,4 +11,4 @@ target_link_libraries(rpi_record_sample PRIVATE
     PkgConfig::gstreamer
 )
 target_compile_options(rpi_record_sample PRIVATE -pthread)
-target_compile_features(rpi_record_sample PRIVATE cxx_std_23)
+target_compile_features(rpi_record_sample PRIVATE cxx_std_20)
