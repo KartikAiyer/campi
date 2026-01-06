@@ -1,13 +1,13 @@
 #pragma once
-#include <campi/CameraPipeline.hpp>
-#include <uvw.hpp>
+#include <campi/IPipeline.hpp>
 #include <gst/gst.h>
+#include <uvw.hpp>
 
 namespace campi {
 
 class Application {
 public:
-    Application(int* argc, char** argv[]);
+    Application(std::unique_ptr<IPipeline> pipeline, int* argc, char** argv[]);
     virtual ~Application();
 
     // Start the application
@@ -20,8 +20,8 @@ public:
     virtual void run();
 protected:
     std::shared_ptr<uvw::loop> m_loop;
-    CameraPipeline m_cameraPipeline;
-    int m_count{ 0 };
+    std::unique_ptr<IPipeline> m_cameraPipeline;
+    int m_count{0};
 };
 
 }

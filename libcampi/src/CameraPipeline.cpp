@@ -275,6 +275,7 @@ GstElement* CameraPipeline::create_pipeline()
     "v4l2h264enc ! "
     "capsfilter caps=video/x-h264,level=(string)4 ! "
     "h264parse ! "
+    // "pre_record_loop name=prerecordloop !"
     "splitmuxsink name=splitmuxsink location=dummy.mp4 max-files=10 max-size-time=10000000000";
   return gst_parse_launch(pipeline_desc, nullptr);
 }

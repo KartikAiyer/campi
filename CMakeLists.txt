@@ -10,14 +10,14 @@ endfunction()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # Set PKG_CONFIG environment variables for cross-compilation
 set(ENV{PKG_CONFIG_PATH}
-    "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig"
+    "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig:/home/linuxbrew/.linuxbrew/lib/pkgconfig"
 )
-set(ENV{PKG_CONFIG_SYSROOT_DIR} "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot")
-set(ENV{PKG_CONFIG_LIBDIR}
-    "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig"
-)
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "/home/linuxbrew/.linuxbrew")
+
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
