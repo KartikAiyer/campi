@@ -1,0 +1,16 @@
+{
+    // Disable Microsoft C++ IntelliSense in favor of clangd
+    "C_Cpp.intelliSenseEngine": "disabled",
+    
+    // clangd settings
+    "clangd.path": "/home/linuxbrew/.linuxbrew/bin/clangd",
+    "clangd.arguments": [
+        "--compile-commands-dir=${workspaceFolder}/build/Debug",
+        "--background-index",
+        "--clang-tidy",
+        "--header-insertion=iwyu",
+        "--completion-style=detailed",
+        "--function-arg-placeholders",
+        "--fallback-style=llvm"
+    ]
+}
