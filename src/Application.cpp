@@ -7,8 +7,7 @@ namespace campi {
 Application::Application(std::unique_ptr<IPipeline> pipeline,
                          std::shared_ptr<uvw::loop> loop, int *argc,
                          char **argv[])
-    : m_loop{loop}, m_cameraPipeline{std::move(pipeline)},
-      m_count{0} {
+    : m_loop{loop}, m_cameraPipeline{std::move(pipeline)}, m_count{0} {
   gst_init(argc, argv);
 }
 
@@ -18,29 +17,6 @@ Application::~Application() {
 }
 
 bool Application::start() {
-  auto timer = m_loop->resource<uvw::timer_handle>();
-  timer->on<uvw::timer_event>(
-      [this](const uvw::timer_event &event, uvw::timer_handle &handle) {
-        if (m_count == 0) {
-          spdlog::info("Application started successfully");
-          if (!m_cameraPipeline->play()) {
-            spdlog::error("Failed to play camera pipeline");
-            stop();
-            handle.close();
-          }
-        }
-        m_count++;
-        if (m_count == 10) {
-          spdlog::info("10 seconds elapsed since start");
-        }
-        if (m_count > 30) {
-          spdlog::info("Stopping camera pipeline after 30 seconds");
-          stop();
-          spdlog::debug("Stopping timer handle");
-          handle.close();
-        }
-      });
-
   auto eosHandle = m_loop->resource<uvw::async_handle>();
   eosHandle->on<uvw::async_event>(
       [this](const uvw::async_event &event, uvw::async_handle &handle) {
@@ -55,12 +31,23 @@ bool Application::start() {
     spdlog::error("Failed to start camera pipeline");
     return false; // Failed to start camera pipeline
   }
-  timer->start(uvw::timer_handle::time{1000}, uvw::timer_handle::time{1000});
+
+  if (!m_cameraPipeline->play()) {
+    spdlog::error("Failed to play camera pipeline");
+    stop();
+    return false;
+  }
+  
+  m_playing = true;
   return true; // Indicate that the application started successfully
 }
 
 bool Application::stop() {
-  m_cameraPipeline->send_eos();
+  if(m_playing) {
+    m_cameraPipeline->send_eos();
+  } else {
+    m_cameraPipeline->stop();
+  }
   return true; // Indicate that the application stopped successfully
 }
 

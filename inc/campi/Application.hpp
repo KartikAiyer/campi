@@ -24,6 +24,7 @@ protected:
     std::shared_ptr<uvw::loop> m_loop;
     std::unique_ptr<IPipeline> m_cameraPipeline;
     int m_count{0};
+    bool m_playing{false};
 };
 
 }
