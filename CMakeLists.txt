@@ -12,11 +12,26 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Get Homebrew prefix dynamically
+execute_process(
+  COMMAND brew --prefix
+  OUTPUT_VARIABLE HOMEBREW_PREFIX
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+  RESULT_VARIABLE BREW_RESULT
+)
+
+if(NOT BREW_RESULT EQUAL 0)
+  message(ERROR "brew command not found or failed, using default path")
+  set(HOMEBREW_PREFIX "/home/linuxbrew/.linuxbrew")
+endif()
+
+message(STATUS "Using Homebrew prefix: ${HOMEBREW_PREFIX}")
+
 # Set PKG_CONFIG environment variables for cross-compilation
 set(ENV{PKG_CONFIG_PATH}
-    "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig:/home/linuxbrew/.linuxbrew/lib/pkgconfig"
+    "${HOMEBREW_PREFIX}/lib/pkgconfig"
 )
-set(ENV{PKG_CONFIG_SYSROOT_DIR} "/home/linuxbrew/.linuxbrew")
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "${HOMEBREW_PREFIX}")
 
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
