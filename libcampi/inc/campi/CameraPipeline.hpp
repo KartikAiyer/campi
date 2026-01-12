@@ -19,7 +19,7 @@ public:
   virtual bool send_eos();
   virtual bool register_event_handle(Events event, std::shared_ptr<uvw::async_handle> handle);
 protected:
-  virtual GstElement* create_pipeline();
+  virtual GstElement* create_pipeline() = 0;
   void install_format_location_callback();
   bool is_pipeline_running() const;
   bool is_pipeline_stopped() const;

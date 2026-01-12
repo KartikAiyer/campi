@@ -4,9 +4,10 @@
 
 namespace campi {
 
-Application::Application(std::unique_ptr<IPipeline> pipeline, int *argc,
+Application::Application(std::unique_ptr<IPipeline> pipeline,
+                         std::shared_ptr<uvw::loop> loop, int *argc,
                          char **argv[])
-    : m_loop{uvw::loop::get_default()}, m_cameraPipeline{std::move(pipeline)},
+    : m_loop{loop}, m_cameraPipeline{std::move(pipeline)},
       m_count{0} {
   gst_init(argc, argv);
 }

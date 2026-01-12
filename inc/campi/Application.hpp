@@ -7,7 +7,9 @@ namespace campi {
 
 class Application {
 public:
-    Application(std::unique_ptr<IPipeline> pipeline, int* argc, char** argv[]);
+    Application(std::unique_ptr<IPipeline> pipeline, 
+        std::shared_ptr<uvw::loop>loop, 
+        int* argc, char** argv[]);
     virtual ~Application();
 
     // Start the application

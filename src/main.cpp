@@ -1,13 +1,16 @@
 #include <campi/Application.hpp>
-#include <campi/CameraPipeline.hpp>
+#include <campi/TestSrcPipeline.hpp>
 #include <spdlog/spdlog.h>
 #include <uvw.hpp>
 
 using namespace campi;
 int main(int argc, char *argv[]) {
 
-  campi::Application app{std::make_unique<CameraPipeline>(uvw::loop::get_default()), &argc, &argv};
-  
+  auto loop = uvw::loop::get_default();
+  campi::Application app{
+    std::make_unique<TestSrcPipeline>(loop), loop, &argc, &argv
+  };
+
   if (!app.start()) {
     spdlog::error("Failed to start the camera pipeline.");
     return -1;
@@ -15,5 +18,6 @@ int main(int argc, char *argv[]) {
   spdlog::info("Camera pipeline started successfully.");
   app.run();
   spdlog::info("Application finished running.");
+
   return 0;
 }
